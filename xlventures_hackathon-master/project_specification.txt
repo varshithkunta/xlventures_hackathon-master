@@ -1,0 +1,210 @@
+You are an expert full-stack AI engineer. Build a complete Agentic AI Platform for B2B Prospecting (Hackathon Project 1). This is a working prototype for a 48-hour hackathon.
+
+## PROJECT OVERVIEW
+Build a reusable platform where users can:
+1. Configure Ideal Customer Profile (ICP), Personas, and Business Triggers
+2. Monitor web sources for matching companies
+3. Enrich company and contact data
+4. Review and approve/reject leads (Human-in-the-Loop)
+5. Execute actions (send emails, create tasks, export)
+
+## TECHNICAL REQUIREMENTS
+
+### Tech Stack (use these exact tools):
+- Frontend: Streamlit (single file UI)
+- Backend: FastAPI
+- Orchestration: LangGraph or CrewAI
+- LLM: OpenAI GPT-4 (use gpt-4-turbo or gpt-3.5-turbo for cost)
+- Database: SQLite (for persistence)
+- Memory: ChromaDB (in-memory vector store) + SQLite
+- Deployment: Ready for Railway/Render
+
+### APIs to Integrate:
+- Google SerpAPI (for news monitoring)
+- Clearbit API or Hunter.io (for company enrichment)
+- Email verification API (optional)
+- LinkedIn scraping via ProxyCrawl (or mock data)
+
+### Project Structure:
+agentic-ai-platform/
+├── backend/
+│ ├── app/
+│ │ ├── api/
+│ │ │ └── routes.py # FastAPI endpoints
+│ │ ├── agents/
+│ │ │ ├── planner.py # Main orchestrator
+│ │ │ ├── discovery.py # Web monitoring
+│ │ │ ├── enrichment.py # Data enrichment
+│ │ │ ├── validation.py # ICP matching
+│ │ │ └── execution.py # Actions (email/CRM/export)
+│ │ ├── tools/
+│ │ │ ├── serpapi.py
+│ │ │ ├── clearbit.py
+│ │ │ ├── hunter.py
+│ │ │ └── email.py
+│ │ ├── memory/
+│ │ │ ├── sqlite_store.py
+│ │ │ └── vector_store.py
+│ │ ├── models/
+│ │ │ └── schemas.py # Pydantic models
+│ │ └── config.py
+│ ├── requirements.txt
+│ ├── .env.example
+│ └── main.py
+├── frontend/
+│ └── streamlit_app.py # Complete UI
+├── data/
+│ └── mock_data.json # For demo fallback
+├── README.md
+└── docker-compose.yml
+
+
+## BUILD THESE COMPONENTS IN ORDER:
+
+### PHASE 1: Database & Models (Start Here)
+Create SQLite schema:
+- campaigns: id, name, icp_json, personas_json, triggers_json, status, created_at
+- leads: id, campaign_id, company_name, domain, status, match_score, enriched_data_json, created_at
+- contacts: id, lead_id, name, title, email, phone, linkedin_url, verified
+- memory: id, key, value, timestamp (for caching API responses)
+- actions: id, lead_id, action_type, status, result_json, created_at
+
+### PHASE 2: FastAPI Backend
+Build endpoints:
+- POST /campaigns - Create campaign with ICP/Personas/Triggers
+- GET /campaigns - List all campaigns
+- GET /leads/{campaign_id} - Get leads for a campaign
+- POST /leads/{lead_id}/enrich - Trigger enrichment
+- POST /leads/{lead_id}/approve - Approve lead
+- POST /leads/{lead_id}/reject - Reject lead with feedback
+- POST /leads/{lead_id}/action - Execute action (email/task/export)
+- GET /dashboard/stats - Get statistics
+
+### PHASE 3: Agent System with LangGraph
+
+Create these agents with LangGraph's StateGraph:
+
+**Planner Agent (Orchestrator):**
+- State: {campaign_id, lead_id, current_step, data}
+- Routes: discovery → enrichment → validation → hitl → execution
+- Uses shared memory to avoid duplicate work
+
+**Discovery Agent:**
+- Tool: search_news(keywords) → returns list of companies
+- Tool: classify_company(company_name, icp) → returns match_score
+- Output: Saves leads with status "discovered"
+
+**Enrichment Agent:**
+- Tool: get_company_info(domain) → Clearbit API
+- Tool: find_contacts(company, personas) → Hunter/LinkedIn
+- Tool: validate_email(email) → verification
+- Output: Updates lead with enriched_data_json
+
+**Validation Agent:**
+- Checks: Revenue, Employees, Tech Stack against ICP
+- Calculates: 0-100 match score
+- Output: Sets status to "validated" or "rejected"
+
+**Execution Agent:**
+- Tool: generate_email(contact, company, trigger) → LLM generated
+- Tool: create_crm_task(lead) → mock CRM
+- Tool: export_csv(leads) → CSV download
+- Output: Creates action record
+
+### PHASE 4: Streamlit UI
+
+Build these pages:
+
+**Page 1: Campaign Configuration**
+- ICP form: Industry (dropdown), Revenue (slider 1M-1B), Employees (slider 10-10000), Tech Stack (multi-select)
+- Personas form: Add/remove job titles with seniority levels
+- Triggers form: Keywords (text input), Sources (checkboxes: News, RSS, Reddit)
+- Save button → calls POST /campaigns
+
+**Page 2: Dashboard**
+- Stats cards: Total Leads, Enriched, Approved, Actions Taken
+- Real-time feed of discovered leads (auto-refresh every 10s)
+- Filter by status: All/Discovered/Enriched/Approved/Rejected
+
+**Page 3: Lead Detail & Approval**
+- Company card: Name, Domain, Match Score, Enriched Data
+- Contacts table: Name, Title, Email, Phone, LinkedIn (with edit buttons)
+- Action buttons: Approve ✓, Reject ✗, Edit ✎
+- On Approve: Shows action selector (Email/Create Task/Export)
+
+**Page 4: Execution & Summary**
+- For approved leads: Show generated email (editable)
+- Task preview (mock)
+- Export button → downloads CSV
+- Final summary with all actions
+
+### PHASE 5: Memory System
+Implement two types of memory:
+1. **Short-term**: Cache API responses in SQLite with TTL (24 hours)
+   - Key: {api_name}_{query}, Value: {response}, Timestamp
+   - Check before making any API call
+
+2. **Long-term**: Store user feedback
+   - When lead rejected: store reason
+   - When email edited: store preferred template
+   - Use this to improve future recommendations
+
+### PHASE 6: Human-in-the-Loop
+- Auto-pause workflow when lead reaches "validated" status
+- Show pending approval in UI with count badge
+- User approves → status = "approved", workflow continues
+- User rejects → status = "rejected", workflow stops
+- User edits → update lead data, status = "approved"
+
+### PHASE 7: Mock Data & Fallbacks
+Since APIs may fail during hackathon, create mock data:
+- mock_companies.json: 20 sample companies with ICP match
+- mock_contacts.json: Sample decision-makers
+- If API fails → use mock data with clear "MOCK" label in UI
+
+## EVALUATION CRITERIA TO MEET:
+
+✅ Platform Architecture (70%):
+- Show clear agent separation (Planner, Discovery, Enrichment, Validation, Execution)
+- Demonstrate reusability (add new agent with one function)
+- Memory system (no duplicate API calls)
+- Clean UI with approval workflow
+
+✅ Business Use Case (30%):
+- Choose specific niche: "AI SaaS companies with 50-500 employees that just raised Series A"
+- Clear ICP with exact criteria
+- Demonstration of discovery → enrichment → approval → action
+
+## DELIVERABLES TO GENERATE:
+
+1. **README.md**: Setup instructions, architecture diagram, API docs
+2. **.env.example**: All required environment variables
+3. **docker-compose.yml**: For easy deployment
+4. **Demo Script**: 5-minute walkthrough with screenshots
+5. **architecture.md**: Key design decisions explained
+
+## PRIORITY ORDER:
+1. Working prototype > Perfect code
+2. Orchestration > Complex AI
+3. Demo data > Live APIs (but integrate APIs if possible)
+4. UI polish > Backend perfection
+
+## EXTRA CREDIT FEATURES (if time):
+- Dark mode toggle
+- Email preview with personalization
+- Activity log showing agent decisions
+- Confidence scores on recommendations
+- Batch approve/reject
+
+## COMMON PITFALLS TO AVOID:
+- Don't make multiple API calls for same data (use cache)
+- Don't block UI during long operations (use async)
+- Don't hardcode API keys (use env vars)
+- Don't forget to show loading states
+- Don't ignore error handling (show user-friendly messages)
+
+## START BUILDING NOW:
+
+Generate the complete codebase. Start with the project structure, then implement Phase 1, then Phase 2, and so on. Make sure every component is functional and tested. The final output should be a fully working prototype that can be demonstrated in 5 minutes.
+
+Let's build this! 🚀

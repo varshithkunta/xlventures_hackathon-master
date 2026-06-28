@@ -1,0 +1,58 @@
+🚀 B2B Prospecting Agentic AI Platform - Startup Instructions
+
+Follow these simple steps to configure and run the application on your machine.
+
+---
+
+### Prerequisites
+- Python 3.10+ and Node.js (v18+) installed
+- Backend requirements installed (FastAPI, LangGraph, etc.):
+  - Run: pip install -r backend/requirements.txt
+- Frontend node modules installed:
+  - Run: cd frontend && npm install
+
+---
+
+### Option 1: Running Locally (Recommended)
+
+1. START THE FASTAPI BACKEND:
+   - Open a terminal and navigate to the backend directory:
+     cd backend
+   - Start the backend server:
+     python main.py
+   - Keep this terminal window open. The server will run on http://localhost:8000.
+
+2. START THE FRONTEND:
+
+   You can run either the new premium React UI or the original Streamlit UI:
+
+   A) RUN THE REACT FRONTEND (Recommended):
+      - Open a SEPARATE terminal window and navigate to the frontend directory:
+        cd frontend
+      - Start the React application:
+        npm run dev
+      - Vite will launch the web application at http://localhost:8501.
+
+   B) RUN THE STREAMLIT FRONTEND (Backup):
+      - Open a SEPARATE terminal window and navigate to the project root directory.
+      - Start the Streamlit application:
+        streamlit run frontend/streamlit_app.py.bak --server.port=8501
+      - Streamlit will launch the web application at http://localhost:8501.
+
+---
+
+### Option 2: Running via Docker (Alternative)
+
+If you have Docker and Docker Compose installed:
+1. From the project root directory, run:
+   docker-compose up --build
+2. Once built, the backend will be at http://localhost:8000 and the frontend at http://localhost:8501.
+
+---
+
+### Configurations (.env)
+- Environment configurations are managed in 'backend/.env'.
+- If the file is missing, copy it from the template:
+  cp backend/.env.example backend/.env (on Linux/macOS)
+  copy backend\.env.example backend\.env (on Windows)
+- The app uses Mock Data by default (USE_MOCK_DATA=true), meaning it will run and demonstrate agent prospecting flows fully even without external API keys (SerpAPI, OpenAI, Hunter.io, Clearbit).
